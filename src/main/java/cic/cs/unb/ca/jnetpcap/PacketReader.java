@@ -53,14 +53,29 @@ public class PacketReader {
 	}	
 	
 	private void config(String filename){
+        System.out.println("config: " + filename);
         file = filename;
 		StringBuilder errbuf = new StringBuilder(); // For any error msgs
-		pcapReader = Pcap.openOffline(filename, errbuf);
 		
+		pcapReader = null;
+		try {
+			pcapReader = Pcap.openOffline(filename, errbuf);
+		} catch (Throwable ex) {
+			if (ex instanceof RuntimeException) {
+				throw (RuntimeException) ex;
+			} else if (ex instanceof Error) {
+				throw (Error) ex;
+			} else {
+				throw new RuntimeException(ex);
+			}
+		}
+		
+		System.out.println("pcapReader: " + pcapReader);
 		this.firstPacket = 0L;
 		this.lastPacket = 0L;
 
 		if (pcapReader == null) {
+			System.out.println("Error while opening file for capture: "+errbuf.toString());
 			logger.error("Error while opening file for capture: "+errbuf.toString());
 			System.exit(-1);
 		}else{
@@ -70,44 +85,45 @@ public class PacketReader {
 			this.ipv6 = new Ip6();
 			this.l2tp = new L2TP();
 			hdr = new PcapHeader(JMemory.POINTER);
-			buf = new JBuffer(JMemory.POINTER);		
-		}		
+			buf = new JBuffer(JMemory.POINTER);
+		}	
 	}
 	
 	public BasicPacketInfo nextPacket(){
-		 PcapPacket      packet;
-		 BasicPacketInfo packetInfo = null;
-		 try{
-			 if(pcapReader.nextEx(hdr,buf) == Pcap.NEXT_EX_OK){
-				 packet = new PcapPacket(hdr, buf);
-				 packet.scan(Ethernet.ID);				 
-				 
-				 if(this.readIP4){					 
-					 packetInfo = getIpv4Info(packet);
-					 if (packetInfo == null && this.readIP6){
-					 	packetInfo = getIpv6Info(packet);				 	
-					 }					 
-				 }else if(this.readIP6){
-					 packetInfo = getIpv6Info(packet);
-					 if (packetInfo == null && this.readIP4){
-					 	packetInfo = getIpv4Info(packet);
-					 }
-				 }
-				 
-				 if (packetInfo == null){
-					 packetInfo = getVPNInfo(packet);
-				 }					 
+		PcapPacket      packet;
+		BasicPacketInfo packetInfo = null;
+		try{
+			if(pcapReader.nextEx(hdr,buf) == Pcap.NEXT_EX_OK){
+				packet = new PcapPacket(hdr, buf);
+				packet.scan(Ethernet.ID);
+				
+				if(this.readIP4){					 
+					packetInfo = getIpv4Info(packet);
+					if (packetInfo == null && this.readIP6){
+					packetInfo = getIpv6Info(packet);				 	
+					}					 
+				}else if(this.readIP6){
+					packetInfo = getIpv6Info(packet);
+					if (packetInfo == null && this.readIP4){
+					packetInfo = getIpv4Info(packet);
+					}
+				}
+				
+				if (packetInfo == null){
+					packetInfo = getVPNInfo(packet);
+				}
 
-			 }else{
-				 throw new PcapClosedException();
-			 }
-		 }catch(PcapClosedException e){
-			 logger.debug("Read All packets on {}",file);
-			 throw e;
-		 }catch(Exception ex){
-			 logger.debug(ex.getMessage());
-		 }
-		 return packetInfo;
+			}else{
+			throw new PcapClosedException();
+			}
+		}catch(PcapClosedException e){
+			logger.debug("Read All packets on {}",file);
+			throw e;
+		}catch(Exception ex){
+			logger.debug(ex.getMessage());
+		}
+		
+		return packetInfo;
 	}
 	
 	private BasicPacketInfo getIpv4Info(PcapPacket packet){

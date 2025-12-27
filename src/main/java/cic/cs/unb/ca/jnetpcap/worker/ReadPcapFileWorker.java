@@ -125,7 +125,6 @@ public class ReadPcapFileWorker extends SwingWorker<List<String>,String> {
     }
 
     private void readPcapFile(String inputFile, String outPath) {
-
         if(inputFile==null ||outPath==null ) {
             return;
         }
@@ -145,39 +144,40 @@ public class ReadPcapFileWorker extends SwingWorker<List<String>,String> {
                 System.out.println("Saved file full path cannot be deleted");
             }
         }
-
+        publish("saveFileFullPath: " + saveFileFullPath.getPath());
 
         FlowGenerator flowGen = new FlowGenerator(true, flowTimeout, activityTimeout);
         flowGen.addFlowListener(new FlowListener(fileName));
         boolean readIP6 = false;
         boolean readIP4 = true;
+        
         PacketReader packetReader = new PacketReader(inputFile, readIP4, readIP6);
+        
         publish(String.format("Working on... %s",inputFile));
         logger.debug("Working on... {}",inputFile);
 
         int nValid=0;
         int nTotal=0;
         int nDiscarded = 0;
-        long start = System.currentTimeMillis();
         while(true) {
             try{
                 BasicPacketInfo basicPacket = packetReader.nextPacket();
                 nTotal++;
+                
                 if(basicPacket !=null){
                     flowGen.addPacket(basicPacket);
                     nValid++;
                 }else{
                     nDiscarded++;
                 }
-            }catch(PcapClosedException e){
+            }catch(PcapClosedException pcapEx){
                 break;
             }
         }
+        
         flowGen.dumpLabeledCurrentFlow(saveFileFullPath.getPath(), FlowFeature.getHeader());
 
         long lines = countLines(saveFileFullPath.getPath());
-
-        long end = System.currentTimeMillis();
 
         chunks.clear();
         chunks.add(String.format("Done! Total %d flows",lines));
