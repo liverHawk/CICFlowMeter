@@ -8,8 +8,8 @@ version = '4.0'
 description = """CICFlowMeterV4"""
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
 repositories {
@@ -44,12 +44,12 @@ sourceSets {
 }
 
 task zipSrc(type: Zip){
-    archiveBaseName = "${applicationName}-Source"
+    archiveBaseName = "CICFlowMeter-Source"
     destinationDirectory = file('build/')
     from('.'){
         include '**/'
         exclude '.gradle/','build/','bin/','logs/','*.iml','*.ipr','*.iws','.idea/','out/','data/'
-        into "${applicationName}V${version}-Src"
+        into "CICFlowMeterV${version}-Src"
     }
 }
 
@@ -65,13 +65,13 @@ task zipPro(type: Zip){
         DirectoryScanner.resetDefaultExcludes()
     }
 
-    archiveBaseName = "${applicationName}-Full"
+    archiveBaseName = "CICFlowMeter-Full"
     destinationDirectory = file('build/')
 
     from('.'){
         include '**/'
         exclude '.gradle/','build/','bin/','logs/','*.iml','*.ipr','*.iws','.idea/','out/','data/',".git/"
-        into "${applicationName}V${version}"
+        into "CICFlowMeterV${version}"
     }
 }
 
@@ -127,18 +127,12 @@ task exeCMD(type: JavaExec){
 
 
 task cmdScript(type: CreateStartScripts) {
-    mainClassName = "cic.cs.unb.ca.ifm.Cmd"
+    mainClass = "cic.cs.unb.ca.ifm.Cmd"
     applicationName = "cfm"
     outputDir = new File(project.buildDir, 'scripts')
     classpath = jar.outputs.files + project.configurations.runtimeClasspath
     defaultJvmOpts = ["-Djava.library.path=../lib/native"]
 }
-
-applicationDistribution.into("bin") {
-    from(cmdScript)
-    fileMode = 0755
-}
-
 
 // The Application Plugin
 application {
@@ -163,20 +157,41 @@ afterEvaluate {
             environment 'LD_LIBRARY_PATH', '/usr/lib/x86_64-linux-gnu:' + libPath + (existingLdPath.isEmpty() ? '' : ':' + existingLdPath)
         }
     }
-}
-
-applicationDistribution.from("jnetpcap/linux/jnetpcap-1.4.r1425") {
-    include "*.so"
-    into('lib/native')
-}
-applicationDistribution.from("jnetpcap/win/jnetpcap-1.4.r1425") {
-    include "*.dll"
-    into('lib/native')
-}
-applicationDistribution.from('LICENSE.txt'){
-    into('')
-}
-applicationDistribution.from('ReadMe.txt'){
-    into('')
-    rename("ReadMe.txt","README.md")
+    
+    // Configure distZip to handle duplicates
+    tasks.named('distZip', Zip).configure {
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    }
+    
+    // Use distributions container instead of applicationDistribution
+    distributions {
+        main {
+            contents {
+                into("bin") {
+                    from(cmdScript)
+                    fileMode = 0755
+                    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                }
+                from("jnetpcap/linux/jnetpcap-1.4.r1425") {
+                    include "*.so"
+                    into('lib/native')
+                    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                }
+                from("jnetpcap/win/jnetpcap-1.4.r1425") {
+                    include "*.dll"
+                    into('lib/native')
+                    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                }
+                from('LICENSE.txt'){
+                    into('')
+                    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                }
+                from('ReadMe.txt'){
+                    into('')
+                    rename("ReadMe.txt","README.md")
+                    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+                }
+            }
+        }
+    }
 }

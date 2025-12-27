@@ -39,6 +39,8 @@ public class MainFrame extends JFrame{
             @Override
             public void windowClosing(WindowEvent windowEvent) {
                 super.windowClosing(windowEvent);
+                // Clean up EventBus registration
+                GuavaMgr.getInstance().getEventBus().unregister(MainFrame.this);
                 dispose();
                 System.gc();
             }
@@ -107,11 +109,5 @@ public class MainFrame extends JFrame{
         }
 
         SwingUtils.setBorderLayoutPane(getContentPane(), visualPane, BorderLayout.CENTER);
-    }
-
-    @Override
-    protected void finalize() throws Throwable {
-        super.finalize();
-        GuavaMgr.getInstance().getEventBus().unregister(this);
     }
 }
